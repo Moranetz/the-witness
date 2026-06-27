@@ -3,6 +3,15 @@ import CoreGraphics
 
 /// Fractal tree rendering — port of dT/dBr functions
 struct TreeRenderer {
+    /// Deterministic pseudo-random value in [0, 1) for a given input.
+    /// Used in place of `Double.random` so a tree's branch spread, leaf size,
+    /// and fruit placement stay stable frame-to-frame instead of flickering
+    /// (the draw routine runs every frame from the Canvas).
+    private static func hash01(_ x: Double) -> Double {
+        let s = sin(x * 12.9898) * 43758.5453
+        return s - floor(s)
+    }
+
     /// Draw a complete tree
     static func drawTree(
         _ tree: Tree,
@@ -46,6 +55,9 @@ struct TreeRenderer {
         )
         ctx.strokePath()
 
+        // Stable per-tree seed so randomized rendering details don't flicker.
+        let rootSeed = tree.worldX
+
         // Main branches
         drawBranch(
             bx: topX, by: topY,
@@ -53,7 +65,7 @@ struct TreeRenderer {
             depth: dna.depth, thickness: dna.trunkWidth * 0.65,
             dna: dna, maturity: m, ambient: am, windTime: wt,
             isDead: isDead, lifeLevel: lf, tree: tree,
-            time: time, ctx: ctx
+            time: time, ctx: ctx, seed: hash01(rootSeed + 1)
         )
         drawBranch(
             bx: topX, by: topY,
@@ -61,7 +73,7 @@ struct TreeRenderer {
             depth: dna.depth, thickness: dna.trunkWidth * 0.65,
             dna: dna, maturity: m, ambient: am, windTime: wt,
             isDead: isDead, lifeLevel: lf, tree: tree,
-            time: time, ctx: ctx
+            time: time, ctx: ctx, seed: hash01(rootSeed + 2)
         )
         if m > 0.5 {
             drawBranch(
@@ -70,7 +82,7 @@ struct TreeRenderer {
                 depth: dna.depth - 1, thickness: dna.trunkWidth * 0.45,
                 dna: dna, maturity: m, ambient: am, windTime: wt,
                 isDead: isDead, lifeLevel: lf, tree: tree,
-                time: time, ctx: ctx
+                time: time, ctx: ctx, seed: hash01(rootSeed + 3)
             )
         }
     }
@@ -84,7 +96,7 @@ struct TreeRenderer {
         ambient am: Double, windTime wt: Double,
         isDead: Bool, lifeLevel lf: Double,
         tree: Tree, time: Double,
-        ctx: CGContext
+        ctx: CGContext, seed: Double
     ) {
         guard dep > 0, len >= 1.5 else { return }
 
@@ -112,8 +124,8 @@ struct TreeRenderer {
         ctx.addLine(to: CGPoint(x: ex, y: ey))
         ctx.strokePath()
 
-        // Recurse with random spread
-        let sp = 0.8 + Double.random(in: 0..<0.4)
+        // Recurse with a stable per-branch spread (deterministic, no per-frame flicker)
+        let sp = 0.8 + hash01(seed) * 0.4
         drawBranch(
             bx: ex, by: ey,
             angle: ang - dna.branchAngle * sp,
@@ -121,7 +133,7 @@ struct TreeRenderer {
             depth: dep - 1, thickness: th * 0.6,
             dna: dna, maturity: mt, ambient: am, windTime: wt,
             isDead: isDead, lifeLevel: lf, tree: tree,
-            time: time, ctx: ctx
+            time: time, ctx: ctx, seed: hash01(seed + 17)
         )
         drawBranch(
             bx: ex, by: ey,
@@ -130,7 +142,7 @@ struct TreeRenderer {
             depth: dep - 1, thickness: th * 0.6,
             dna: dna, maturity: mt, ambient: am, windTime: wt,
             isDead: isDead, lifeLevel: lf, tree: tree,
-            time: time, ctx: ctx
+            time: time, ctx: ctx, seed: hash01(seed + 31)
         )
 
         // Leaves on living trees at terminal branches
@@ -139,7 +151,7 @@ struct TreeRenderer {
             let lr = 8 + lf * 10 + am * 25 + dna.leafHue * 0.3
             let la = (0.15 + am * 0.35) * min(1, (mt - 0.3) / 0.3) * max(0.2, lf)
 
-            let rr = (2 + Double.random(in: 0..<4)) * min(1, (mt - 0.2) / 0.4)
+            let rr = (2 + hash01(seed + 0.5) * 4) * min(1, (mt - 0.2) / 0.4)
 
             ctx.setFillColor(CGColor(
                 red: lr / 255, green: max(0, lg) / 255, blue: (lr * 0.4) / 255, alpha: la
@@ -147,7 +159,7 @@ struct TreeRenderer {
             ctx.fillEllipse(in: CGRect(x: ex - rr, y: ey - rr, width: rr * 2, height: rr * 2))
 
             // Fruit
-            if tree.hasFruit && dep == 1 && Double.random(in: 0..<1) > 0.65 {
+            if tree.hasFruit && dep == 1 && hash01(seed + 0.9) > 0.65 {
                 ctx.setFillColor(CGColor(red: 190.0/255, green: 70.0/255, blue: 70.0/255, alpha: la * 1.1))
                 ctx.fillEllipse(in: CGRect(x: ex + 1.5 - 2.5, y: ey + 2 - 2.5, width: 5, height: 5))
             }
