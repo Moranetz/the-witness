@@ -15,3 +15,5 @@ jobs:
           project=$(find . -maxdepth 1 -name '*.xcodeproj' -print -quit)
           scheme=$(basename "$project" .xcodeproj)
           xcodebuild -project "$project" -scheme "$scheme" -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Engine tests (headless)
+        run: ./scripts/test.sh
