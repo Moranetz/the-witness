@@ -25,6 +25,12 @@ The central pleasure is systems intimacy:
 2. Select the `TheWitness` scheme
 3. Run on an iPhone simulator or device
 
+## Tests
+
+`./scripts/test.sh` compiles the engine files (no SwiftUI views) for macOS and runs 11 checks in `Tests/main.swift`: noise is repeatable for a seed and stays in [-1, 1], terrain height stays on screen across the 5,000 pt world, zone life stays in [0, 1], an idle player stays on screen while the camera settles, and walking left stops at the world's start. GitHub Actions builds the app and runs these on every push.
+
+The camera checks were written against a bug they caught: the camera read the player's screen position as a world position, so on a 393 pt iPhone an idle player started at screen x 500, off screen, and drifted to world x 5,107 in ten seconds.
+
 ## Status
 
-The best next work is deterministic testing around terrain generation and simulation state, plus build automation.
+Next: tests for tree growth and the snapshot save and restore.
