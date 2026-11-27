@@ -91,12 +91,20 @@ final class GameEngine: ObservableObject {
         player.update(terrain: terrain, camX: camX, screenH: H)
         player.updateTransformation(worldLife: worldLife)
 
-        // Camera follow
-        let wx = player.x + camX
+        // Camera follow. player.x is a screen position, so when the camera moves
+        // the player's screen x has to move the other way, or the world drifts
+        // under a player who is standing still. Before this the camera chased
+        // its own movement: idle on a 393 pt iPhone the player sat at screen x
+        // 500 (off screen) and slid to world x 5107 in 10 s; walking left ran
+        // past the world's start without limit.
+        let edge = 12.0
+        let wx = max(edge, min(GameConstants.worldWidth - edge, player.x + camX))
+        if wx != player.x + camX { player.vx = 0 }
         camX += (wx - W * 0.4 - camX) * 0.04
         let groundY = terrain.terrainHeight(worldX: wx) * H
         camY += ((groundY - H * 0.65) * 0.5 - camY) * 0.03
         camX = max(0, min(GameConstants.worldWidth - W, camX))
+        player.x = wx - camX
 
         // Hold timer
         if touchInput.isHolding {
