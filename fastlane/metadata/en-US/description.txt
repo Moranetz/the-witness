@@ -1,20 +1,17 @@
 Plant something. Watch the world respond.
 
-The Witness is a contemplative side-scrolling platformer where every seed you plant alters the landscape. Procedural terrain. Fractal trees. Mycelium networks that connect everything underground.
+You start among dead trees with three seeds. Hold to plant one, tap to touch what's around you, and the land slowly comes back to life.
 
-PROCEDURAL PERLIN TERRAIN
-No two worlds are identical. The terrain is generated from Perlin noise — rolling hills, cliff faces, valleys, and plateaus that feel organic and explorable.
+PLANT AND TEND
+Trees grow while you walk. Seeds planted near water grow faster. Touch a grown tree and it gives you more seeds.
 
-SEED PLANTING
-Find seeds. Plant them. Watch fractal trees grow in real-time. Each tree connects to a mycelium network underground, feeding nutrients to nearby plants and reshaping the terrain.
+DEAD TREES
+On barren ground a dead tree gives you only ash. Once life has returned nearby, touching it feeds the soil.
 
-MYCELIUM NETWORKS
-Beneath the surface, fungal networks connect your plantings. Feed one tree and watch distant plants benefit. The underground world is as important as the surface.
+BIRDS AND THREADS
+Birds arrive where three trees have grown close together. Touch a living tree twice and you'll see the threads that join it to its neighbours.
 
-DAY/NIGHT CYCLE
-Light shifts. Colors change. Different plants thrive at different times. The world has rhythm, and learning that rhythm is part of the experience.
+DAY AND NIGHT
+The sky moves through day and night while you play.
 
-60FPS TOUCH CONTROLS
-Responsive touch controls with smooth platforming physics. The game runs at 60fps with everything rendered in real-time Canvas — no sprites, no pre-made art.
-
-A platformer that rewards patience over speed.
+There are no enemies and there is no way to lose.
