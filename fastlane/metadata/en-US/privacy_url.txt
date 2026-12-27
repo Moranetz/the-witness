@@ -1,1 +1,1 @@
-https://moranetz-pages.vercel.app/privacy.html
+https://github.com/Moranetz/the-witness/blob/main/PRIVACY.md
