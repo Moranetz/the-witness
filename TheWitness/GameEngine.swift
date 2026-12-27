@@ -235,8 +235,14 @@ final class GameEngine: ObservableObject {
             return
         }
 
+        // The nearest tree in reach answers. A dead one stays in reach until it's used up:
+        // the limit was 0.3, so nobody could ever get the seeds given at 0.05.
+        let nearest = trees.indices
+            .filter { abs(trees[$0].worldX - wx) < 35 && trees[$0].maturity > (trees[$0].isDead ? 0.05 : 0.6) }
+            .min { abs(trees[$0].worldX - wx) < abs(trees[$1].worldX - wx) }
+
         // Dead tree interaction
-        if let idx = trees.firstIndex(where: { abs($0.worldX - wx) < 35 && $0.isDead && $0.maturity > 0.3 }) {
+        if let idx = nearest, trees[idx].isDead {
             let tr = trees[idx]
             effects.append(VisualEffect(
                 x: player.x,
@@ -254,7 +260,7 @@ final class GameEngine: ObservableObject {
         }
 
         // Living tree interaction
-        if let idx = trees.firstIndex(where: { abs($0.worldX - wx) < 35 && !$0.isDead && $0.maturity > 0.6 }) {
+        if let idx = nearest {
             let tr = trees[idx]
             effects.append(VisualEffect(
                 x: player.x,
@@ -391,6 +397,13 @@ final class GameEngine: ObservableObject {
         dayTime = snapshot.dayTime
         camX = snapshot.camX
         camY = snapshot.camY
+
+        // Fruit drops 2.5 s after a touch. If the game closed in between, drop it now,
+        // or the seeds are lost and the tree never fruits again.
+        for i in trees.indices where trees[i].hasFruit {
+            seeds += 2
+            trees[i].hasFruit = false
+        }
     }
 
     func clearSave() {

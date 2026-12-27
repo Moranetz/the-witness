@@ -29,6 +29,8 @@ check(terrain.zoneLevels.allSatisfy { $0 >= 0 && $0 <= 1 }, "zone life clamped t
 let probes = stride(from: -200.0, through: GameConstants.worldWidth + 200, by: 7).map { terrain.lifeAt(worldX: $0) }
 check(probes.allSatisfy { $0 >= 0 && $0 <= 1 }, "lifeAt within [0, 1], including past both world edges")
 
+UserDefaults.standard.removeObject(forKey: "thewitness.world")   // start from a new world
+
 // 4. Standing still, the camera settles and the player stays on screen.
 let engine = GameEngine()
 for _ in 0..<600 { engine.update(screenW: W, screenH: H) }   // 10 s at 60 fps
@@ -45,6 +47,38 @@ e2.player.moveLeft = true
 for _ in 0..<900 { e2.update(screenW: W, screenH: H) }
 check(e2.player.x + e2.camX >= 0, "walking left stops at world x >= 0: \(Int(e2.player.x + e2.camX))")
 check(e2.player.x >= 0, "walking left keeps the player on screen: screen x \(Int(e2.player.x))")
+
+// 6. A dead tree on living ground can be used up, and gives two seeds once.
+func tree(at wx: Double, dead: Bool, maturity: Double) -> Tree {
+    Tree(worldX: wx, baseY: 0, isDead: dead,
+         dna: TreeDNA(branchAngle: 0.4, branchRatio: 0.65, depth: 4, lean: 0, leafHue: 0, trunkWidth: 2, height: 50),
+         maturity: maturity, isGrowing: false, growRate: 0, hasFruit: false, touchCount: 0)
+}
+let e3 = GameEngine()
+let here = e3.player.x + e3.camX
+e3.trees = [tree(at: here, dead: true, maturity: 0.6)]
+e3.interact(screenH: H)
+check(e3.trees[0].maturity == 0.6 && e3.seeds == GameConstants.initialSeeds, "dead tree on barren ground gives only ash")
+for _ in 0..<4 { e3.terrain.addLife(at: here, amount: 0.9, radius: 400) }
+for _ in 0..<40 { e3.interact(screenH: H) }
+check(e3.seeds == GameConstants.initialSeeds + 2, "dead tree on living ground gives 2 seeds once: \(e3.seeds - GameConstants.initialSeeds)")
+
+// 7. With a dead and a living tree in reach, the nearer one answers.
+let e4 = GameEngine()
+let at4 = e4.player.x + e4.camX
+e4.trees = [tree(at: at4 + 30, dead: true, maturity: 0.8), tree(at: at4 + 2, dead: false, maturity: 1)]
+e4.interact(screenH: H)
+check(e4.trees[1].touchCount == 1 && e4.ashCollected == 0, "the nearer tree is the one touched")
+
+// 8. Leaving before the fruit drops doesn't lose the seeds or the tree.
+let e5 = GameEngine()
+e5.trees = [tree(at: e5.player.x + e5.camX, dead: false, maturity: 1)]
+e5.interact(screenH: H)
+check(e5.trees[0].hasFruit, "a full-grown tree fruits when touched")
+e5.save()
+let e6 = GameEngine()
+check(e6.seeds == GameConstants.initialSeeds + 2 && !e6.trees[0].hasFruit, "seeds and tree survive leaving early: \(e6.seeds) seeds")
+e6.clearSave()
 
 print(failures == 0 ? "\nALL PASS" : "\n\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

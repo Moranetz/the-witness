@@ -2,7 +2,7 @@
 
 A ruined place has to be partly alive before its ruins are any use.
 
-You arrive in a long, dark landscape of dead trees, carrying three seeds. The obvious thing is to start with the wreckage, but touching a dead tree on barren ground gives you ash and nothing else. Plant something close by, let the ground recover, and the same dead tree begins to feed it.
+You arrive in a long, dark landscape of dead trees, carrying three seeds. The obvious thing is to start with the wreckage, but touching a dead tree on barren ground gives you ash and nothing else. Plant something close by, let the ground recover, and the same dead tree begins to feed it. Use one up completely and it leaves two seeds.
 
 The Witness is an iPhone game for people who'd rather look after a place than beat it. Growing trees bring colour back, a full-grown one gives you two more seeds, and birds arrive once three stand together. Touch a living tree twice and you see threads joining it to its neighbours. They're only a picture: the threads don't feed anything.
 
@@ -16,10 +16,10 @@ It counts the ash you've gathered and never tells you what the number is for. Th
 
 ## Tests
 
-`./scripts/test.sh` compiles the engine files (no SwiftUI views) for macOS and runs 11 checks in `Tests/main.swift`: noise is repeatable for a seed and stays in [-1, 1], terrain height stays on screen across the 5,000 pt world, zone life stays in [0, 1], an idle player stays on screen while the camera settles, and walking left stops at the world's start. GitHub Actions builds the app and runs these on every push.
+`./scripts/test.sh` compiles the engine files (no SwiftUI views) for macOS and runs 16 checks in `Tests/main.swift`: noise is repeatable for a seed and stays in [-1, 1], terrain height stays on screen across the 5,000 pt world, zone life stays in [0, 1], an idle player stays on screen while the camera settles, walking left stops at the world's start, dead trees give their seeds, the nearer of two trees answers, and closing the game early doesn't lose seeds. GitHub Actions builds the app and runs these on every push.
 
 The camera checks were written against a bug they caught: the camera read the player's screen position as a world position, so on a 393 pt iPhone an idle player started at screen x 500, off screen, and drifted to world x 5,107 in ten seconds.
 
 ## Status
 
-Next: tests for tree growth and the snapshot save and restore.
+Next: tests for tree growth.
