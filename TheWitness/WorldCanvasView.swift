@@ -3,21 +3,26 @@ import SwiftUI
 /// TimelineView + Canvas that renders the full scene each frame.
 struct WorldCanvasView: View {
     let engine: GameEngine
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         TimelineView(.animation) { timeline in
+            // Canvas redraws only when something it uses changes. The engine is one reference,
+            // so without the date in here the world drew a single frame and stopped.
+            let now = timeline.date
+            let scale = min(2, max(1, displayScale))
             Canvas { ctx, size in
                 let W = size.width
                 let H = size.height
 
                 // Tick the simulation
-                engine.update(screenW: W, screenH: H)
+                engine.advance(to: now, screenW: W, screenH: H)
 
                 // Resolve rendering context to CGContext via image
                 guard let cgCtx = CGContext(
                     data: nil,
-                    width: Int(W),
-                    height: Int(H),
+                    width: Int(W * scale),
+                    height: Int(H * scale),
                     bitsPerComponent: 8,
                     bytesPerRow: 0,
                     space: CGColorSpaceCreateDeviceRGB(),
@@ -25,6 +30,7 @@ struct WorldCanvasView: View {
                 ) else { return }
 
                 // Flip coordinate system (CG is bottom-up, we want top-down like Canvas2D)
+                cgCtx.scaleBy(x: scale, y: scale)
                 cgCtx.translateBy(x: 0, y: H)
                 cgCtx.scaleBy(x: 1, y: -1)
 
@@ -104,6 +110,10 @@ struct WorldCanvasView: View {
                     in: cgCtx, W: W, H: H
                 )
 
+                // Trees and threads stand on the ground, so they take its camera shift.
+                cgCtx.saveGState()
+                cgCtx.translateBy(x: 0, y: -camY * 0.5)
+
                 // === TREES ===
                 let sorted = engine.trees.sorted { $0.baseY < $1.baseY }
                 for tree in sorted {
@@ -121,6 +131,8 @@ struct WorldCanvasView: View {
                 for link in engine.mycelium {
                     EffectsRenderer.drawMycelium(link, camX: camX, time: t, in: cgCtx)
                 }
+
+                cgCtx.restoreGState()
 
                 // === EFFECTS ===
                 for effect in engine.effects {
@@ -383,7 +395,7 @@ struct WorldCanvasView: View {
     // MARK: - Seed UI dots
     private func drawSeedDots(count: Int, ambient am: Double, in ctx: CGContext, W: Double) {
         for i in 0..<count {
-            ctx.setFillColor(CGColor(red: 160.0/255, green: 200.0/255, blue: 130.0/255, alpha: 0.2 + am * 0.15))
+            ctx.setFillColor(CGColor(red: 160.0/255, green: 200.0/255, blue: 130.0/255, alpha: 0.5 + am * 0.3))
             ctx.fillEllipse(in: CGRect(x: W - 20 - Double(i) * 8 - 2, y: 20 - 2, width: 4, height: 4))
         }
     }

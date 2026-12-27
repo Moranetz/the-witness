@@ -81,6 +81,22 @@ final class GameEngine: ObservableObject {
         }
     }
 
+    // MARK: - Clock
+    private var lastDate: Date?
+    private var unspent: Double = 0
+
+    /// Runs as many fixed steps as real time has passed, so the world moves at the same
+    /// speed on a 60 Hz and a 120 Hz screen. A long gap (app in the background) is dropped.
+    func advance(to date: Date, screenW W: Double, screenH H: Double) {
+        defer { lastDate = date }
+        guard let last = lastDate else { update(screenW: W, screenH: H); return }
+        unspent += min(0.1, max(0, date.timeIntervalSince(last)))
+        while unspent >= GameConstants.dt - 1e-9 {
+            unspent -= GameConstants.dt
+            update(screenW: W, screenH: H)
+        }
+    }
+
     // MARK: - Main tick
     func update(screenW W: Double, screenH H: Double) {
         let dt = GameConstants.dt
@@ -208,13 +224,23 @@ final class GameEngine: ObservableObject {
 
         // Seed replenishment schedule (mirrors the JS setTimeout logic)
         if planted == 5 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.seeds += 3 }
+            giveSeeds(3, after: 5)
         }
         if planted == 10 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.seeds += 4 }
+            giveSeeds(4, after: 6)
         }
         if planted == 16 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in self?.seeds += 5 }
+            giveSeeds(5, after: 7)
+        }
+    }
+
+    /// Seeds on their way. Saved, so closing the game before they land doesn't lose them.
+    private(set) var owedSeeds = 0
+    private func giveSeeds(_ n: Int, after seconds: Double) {
+        owedSeeds += n
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            self?.owedSeeds -= n
+            self?.seeds += n
         }
     }
 
@@ -361,7 +387,8 @@ final class GameEngine: ObservableObject {
             time: time,
             dayTime: dayTime,
             camX: camX,
-            camY: camY
+            camY: camY,
+            owedSeeds: owedSeeds
         )
 
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
@@ -389,7 +416,7 @@ final class GameEngine: ObservableObject {
         mycelium = snapshot.mycelium
         birds = snapshot.birds
         particles = snapshot.particles
-        seeds = snapshot.seeds
+        seeds = snapshot.seeds + (snapshot.owedSeeds ?? 0)
         planted = snapshot.planted
         worldLife = snapshot.worldLife
         ashCollected = snapshot.ashCollected
@@ -427,4 +454,5 @@ private struct WitnessSnapshot: Codable {
     let dayTime: Double
     let camX: Double
     let camY: Double
+    let owedSeeds: Int?   // missing in saves from before it was added
 }

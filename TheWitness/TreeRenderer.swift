@@ -104,8 +104,9 @@ struct TreeRenderer {
         let ex = bx + cos(ang + wb + dna.lean) * len
         let ey = by + sin(ang + wb + dna.lean) * len
 
-        // Dead trees skip some terminal branches
-        if isDead && dep <= 2 && sin(bx * 3 + Double(dep) * 7) > 0.3 {
+        // Dead trees skip some terminal branches. Chosen by the tree, never by screen
+        // position: that made branches vanish and return as you walked past.
+        if isDead && dep <= 2 && hash01(seed + Double(dep) * 7) < 0.4 {
             return
         }
 

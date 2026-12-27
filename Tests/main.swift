@@ -80,5 +80,27 @@ let e6 = GameEngine()
 check(e6.seeds == GameConstants.initialSeeds + 2 && !e6.trees[0].hasFruit, "seeds and tree survive leaving early: \(e6.seeds) seeds")
 e6.clearSave()
 
+// 9. Ten seconds is ten seconds on any screen, and time away doesn't count.
+func worldTime(fps: Double) -> Double {
+    let e = GameEngine(), t0 = Date(timeIntervalSince1970: 0)
+    for i in 0...Int(10 * fps) { e.advance(to: t0.addingTimeInterval(Double(i) / fps), screenW: W, screenH: H) }
+    return e.time
+}
+let speeds = [30.0, 60, 120].map(worldTime)
+check(speeds.allSatisfy { abs($0 - 10) < 0.05 }, "10 s of play is 10 s at 30, 60 and 120 Hz: \(speeds.map { String(format: "%.2f", $0) })")
+let e7 = GameEngine()
+e7.advance(to: Date(timeIntervalSince1970: 0), screenW: W, screenH: H)
+e7.advance(to: Date(timeIntervalSince1970: 3600), screenW: W, screenH: H)
+check(e7.time < 0.2, "an hour in the background isn't played through at once")
+
+// 10. The bonus for the fifth planting survives closing the game before it lands.
+let e8 = GameEngine()
+e8.seeds = 5
+for _ in 0..<5 { e8.plant(screenH: H) }
+check(e8.seeds == 0 && e8.owedSeeds == 3, "the fifth planting owes three seeds")
+e8.save()
+check(GameEngine().seeds == 3, "owed seeds arrive after reopening")
+e8.clearSave()
+
 print(failures == 0 ? "\nALL PASS" : "\n\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
