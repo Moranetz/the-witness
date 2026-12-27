@@ -1,23 +1,12 @@
 # The Witness
 
-The Witness is a contemplative SwiftUI side-scrolling platformer built around procedural terrain, seed planting, and mycelium-flavored ecological feedback loops.
+A ruined place has to be partly alive before its ruins are any use.
 
-The project is less interested in twitch mastery than in world response: plant something, alter the landscape, watch the environment answer back.
+You arrive in a long, dark landscape of dead trees, carrying three seeds. The obvious thing is to start with the wreckage, but touching a dead tree on barren ground gives you ash and nothing else. Plant something close by, let the ground recover, and the same dead tree begins to feed it.
 
-## Current Shape
+The Witness is an iPhone game for people who'd rather look after a place than beat it. Growing trees bring colour back, a full-grown one gives you two more seeds, and birds arrive once three stand together. Touch a living tree twice and you see threads joining it to its neighbours. They're only a picture: the threads don't feed anything.
 
-- procedural terrain and world rendering
-- seed planting and ecological feedback
-- fractal tree generation and visual effects
-- native SwiftUI game shell with touch controls
-
-## Why It’s Interesting
-
-The central pleasure is systems intimacy:
-
-- the world is generated, not just drawn
-- planting changes the scene instead of merely incrementing inventory
-- the ecology is part of the mechanic, not background dressing
+It counts the ash you've gathered and never tells you what the number is for. The hills are the same every time, though the trees aren't. What I don't know is whether players work out the rule about dead trees, because the game never explains it.
 
 ## Running Locally
 
