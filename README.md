@@ -1,7 +1,5 @@
 # The Witness
 
-A ruined place has to be partly alive before its ruins are any use.
-
 You arrive in a long, dark landscape of dead trees, carrying three seeds. The obvious thing is to start with the wreckage, but touching a dead tree on barren ground gives you ash and nothing else. Plant something close by, let the ground recover, and the same dead tree begins to feed it. Use one up completely and it leaves two seeds.
 
 The Witness is an iPhone game for people who'd rather look after a place than beat it. Growing trees bring colour back, a full-grown one gives you two more seeds, and birds arrive once three stand together. Touch a living tree twice and you see threads joining it to its neighbours. They're only a picture: the threads don't feed anything.
