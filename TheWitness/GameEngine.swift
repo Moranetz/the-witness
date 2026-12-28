@@ -248,9 +248,15 @@ final class GameEngine: ObservableObject {
     func interact(screenH H: Double) {
         let wx = player.x + camX
 
-        // Water interaction
+        // The nearest tree in reach answers. A dead one stays in reach until it's used up:
+        // the limit was 0.3, so nobody could ever get the seeds given at 0.05.
+        let nearest = trees.indices
+            .filter { abs(trees[$0].worldX - wx) < 35 && trees[$0].maturity > (trees[$0].isDead ? 0.05 : 0.6) }
+            .min { abs(trees[$0].worldX - wx) < abs(trees[$1].worldX - wx) }
+
+        // Water answers only when no tree is in reach.
         let wl = terrain.waterAt(worldX: wx)
-        if wl > 0 && abs(player.y / H - wl) < 0.06 {
+        if nearest == nil && wl > 0 && abs(player.y / H - wl) < 0.06 {
             effects.append(VisualEffect(x: player.x, y: player.y, duration: 3, type: .water))
             for i in trees.indices {
                 if abs(trees[i].worldX - wx) < 250 && trees[i].isGrowing {
@@ -260,12 +266,6 @@ final class GameEngine: ObservableObject {
             terrain.addLife(at: wx, amount: 0.04, radius: 250)
             return
         }
-
-        // The nearest tree in reach answers. A dead one stays in reach until it's used up:
-        // the limit was 0.3, so nobody could ever get the seeds given at 0.05.
-        let nearest = trees.indices
-            .filter { abs(trees[$0].worldX - wx) < 35 && trees[$0].maturity > (trees[$0].isDead ? 0.05 : 0.6) }
-            .min { abs(trees[$0].worldX - wx) < abs(trees[$1].worldX - wx) }
 
         // Dead tree interaction
         if let idx = nearest, trees[idx].isDead {

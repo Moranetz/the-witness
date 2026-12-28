@@ -102,5 +102,20 @@ e8.save()
 check(GameEngine().seeds == 3, "owed seeds arrive after reopening")
 e8.clearSave()
 
+// 11. A grown tree beside water still gives fruit; water answers when no tree is in reach.
+let e9 = GameEngine()
+let wet = stride(from: 0.0, to: 20000, by: 25).first { e9.terrain.waterAt(worldX: $0) > 0 }
+if let wet {
+    e9.camX = wet - e9.player.x
+    e9.player.y = e9.terrain.waterAt(worldX: wet) * H
+    e9.trees = [tree(at: wet, dead: false, maturity: 1)]
+    e9.interact(screenH: H)
+    check(e9.trees[0].hasFruit, "a grown tree by the water fruits when touched")
+    e9.trees = []
+    e9.effects = []
+    e9.interact(screenH: H)
+    check(e9.effects.count == 1, "open water still ripples")
+} else { check(false, "found water to test beside") }
+
 print(failures == 0 ? "\nALL PASS" : "\n\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
