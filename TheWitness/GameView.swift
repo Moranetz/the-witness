@@ -98,13 +98,13 @@ struct GameView: View {
 
         // Determine action based on hold time and drag distance
         if totalDrag < 20 {
-            // Stationary touch — check hold vs tap
+            // Anything shorter than a planting hold is a tap. There used to be a gap from 0.25 to
+            // 0.5 seconds where a slow tap did nothing. With no seeds left, a hold is a tap too.
             if elapsed > 0.5 && engine.seeds > 0 {
                 // Long press -> plant
                 engine.plant(screenH: UIScreen.main.bounds.height)
                 audio.playPlant()
-            } else if elapsed < 0.25 {
-                // Quick tap -> interact
+            } else {
                 engine.interact(screenH: UIScreen.main.bounds.height)
                 audio.playInteract()
             }
