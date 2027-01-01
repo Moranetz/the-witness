@@ -43,10 +43,12 @@ final class GameEngine: ObservableObject {
 
     // MARK: - Initial world population
     private func generateInitialTrees() {
-        for _ in 0..<45 {
-            let wx = Double.random(in: 0..<GameConstants.worldWidth)
-            let h = terrain.terrainHeight(worldX: wx)
-            guard h < 0.74 else { continue }
+        // The first stands beside you, so there's something to find out about at once.
+        for i in 0..<400 where trees.count < 32 {
+            let wx = i == 0 ? 640 : Double.random(in: 0..<GameConstants.worldWidth)
+            guard terrain.waterAt(worldX: wx) < 0 else { continue }
+            // Trunks that share a spot hide each other, and only one can be touched.
+            guard !trees.contains(where: { abs($0.worldX - wx) < 60 }) else { continue }
             let dna = TreeDNA(
                 branchAngle: 0.3 + Double.random(in: 0..<0.2),
                 branchRatio: 0.6 + Double.random(in: 0..<0.1),
@@ -54,11 +56,11 @@ final class GameEngine: ObservableObject {
                 lean: (Double.random(in: 0..<1) - 0.5) * 0.2,
                 leafHue: 0,
                 trunkWidth: 1.5 + Double.random(in: 0..<2),
-                height: 30 + Double.random(in: 0..<45)
+                height: i == 0 ? 92 : 62 + Double.random(in: 0..<36)
             )
             trees.append(Tree(
                 worldX: wx, baseY: 0, isDead: true, dna: dna,
-                maturity: 0.4 + Double.random(in: 0..<0.5),
+                maturity: i == 0 ? 0.9 : 0.55 + Double.random(in: 0..<0.4),
                 isGrowing: false, growRate: 0, hasFruit: false, touchCount: 0
             ))
         }
@@ -122,30 +124,21 @@ final class GameEngine: ObservableObject {
         camX = max(0, min(GameConstants.worldWidth - W, camX))
         player.x = wx - camX
 
-        // Hold timer
-        if touchInput.isHolding {
-            touchInput.holdTime += dt
-        }
-        if touchInput.justReleased {
-            if touchInput.holdTime < 0.25 {
-                interact(screenH: H)
-            } else if touchInput.holdTime > 0.5 && seeds > 0 {
-                plant(screenH: H)
-            }
-            touchInput.holdTime = 0
-            touchInput.justReleased = false
-        }
+        if touchInput.isHolding { touchInput.holdTime += dt }
 
         // Grow trees
         for i in trees.indices {
             if trees[i].isGrowing {
                 trees[i].maturity += trees[i].growRate * dt
+                terrain.addLife(at: trees[i].worldX, amount: trees[i].growRate * dt * 0.6, radius: 260)
                 if trees[i].maturity >= 1 {
                     trees[i].isGrowing = false
                     trees[i].maturity = 1
                 }
             }
             trees[i].baseY = terrain.terrainHeight(worldX: trees[i].worldX) * H
+            let goal = trees[i].isDead ? max(trees[i].woken ?? 0, isReady(trees[i]) ? 0.16 : 0) : 1
+            trees[i].bloom = trees[i].bloomShown + (goal - trees[i].bloomShown) * 0.05
         }
 
         // World life
@@ -189,11 +182,29 @@ final class GameEngine: ObservableObject {
         }
     }
 
+    /// A dead tree on ground that has recovered: touch it and it starts to wake.
+    func isReady(_ tree: Tree) -> Bool {
+        tree.isDead && terrain.lifeAt(worldX: tree.worldX) > GameConstants.wakingLife
+    }
+
+    /// A seed needs soil. Standing in a pool, there's only water.
+    var canPlant: Bool { seeds > 0 && terrain.waterAt(worldX: plantingSpot) < 0 }
+
+    /// Just in front of you, where you're holding the seed, and never on top of another trunk.
+    private var plantingSpot: Double {
+        let wx = player.x + camX
+        var spot = wx + (player.facingRight ? 26 : -26)
+        if let t = trees.min(by: { abs($0.worldX - spot) < abs($1.worldX - spot) }), abs(t.worldX - spot) < 32 {
+            spot = t.worldX + (t.worldX > wx ? -32 : 32)
+        }
+        return min(GameConstants.worldWidth - 1, max(1, spot))
+    }
+
     // MARK: - Plant seed
     func plant(screenH H: Double) {
         seeds -= 1
         planted += 1
-        let wx = player.x + camX
+        let wx = plantingSpot
 
         let dna = TreeDNA(
             branchAngle: 0.33 + Double.random(in: 0..<0.28),
@@ -205,11 +216,10 @@ final class GameEngine: ObservableObject {
             height: 38 + Double.random(in: 0..<55)
         )
 
-        var rate = 0.007 + Double.random(in: 0..<0.004)
+        var rate = 0.02 + Double.random(in: 0..<0.01)
         // Near water grows faster
-        let wl = terrain.waterAt(worldX: wx)
         let th = terrain.terrainHeight(worldX: wx)
-        if wl > 0 && abs(th - wl) < 0.025 {
+        if [-120.0, -60, 60, 120].contains(where: { terrain.waterAt(worldX: wx + $0) > 0 }) {
             rate *= 2.5
         }
 
@@ -219,7 +229,7 @@ final class GameEngine: ObservableObject {
         )
         trees.append(tree)
 
-        effects.append(VisualEffect(x: player.x, y: player.y, duration: 2.5, type: .plant))
+        effects.append(VisualEffect(x: wx, y: player.y, duration: 1.6, type: .plant))
         terrain.addLife(at: wx, amount: 0.08, radius: 200)
 
         // Seed replenishment schedule (mirrors the JS setTimeout logic)
@@ -248,16 +258,16 @@ final class GameEngine: ObservableObject {
     func interact(screenH H: Double) {
         let wx = player.x + camX
 
-        // The nearest tree in reach answers. A dead one stays in reach until it's used up:
-        // the limit was 0.3, so nobody could ever get the seeds given at 0.05.
+        // The nearest tree in reach answers, unless a dead one is waiting to be woken. The tree
+        // you planted to help it usually stands between you, and took every touch.
         let nearest = trees.indices
-            .filter { abs(trees[$0].worldX - wx) < 35 && trees[$0].maturity > (trees[$0].isDead ? 0.05 : 0.6) }
-            .min { abs(trees[$0].worldX - wx) < abs(trees[$1].worldX - wx) }
+            .filter { abs(trees[$0].worldX - wx) < GameConstants.reach && (trees[$0].isDead || trees[$0].maturity > 0.6) }
+            .min { (isReady(trees[$0]) ? 0 : 1, abs(trees[$0].worldX - wx)) < (isReady(trees[$1]) ? 0 : 1, abs(trees[$1].worldX - wx)) }
 
         // Water answers only when no tree is in reach.
         let wl = terrain.waterAt(worldX: wx)
-        if nearest == nil && wl > 0 && abs(player.y / H - wl) < 0.06 {
-            effects.append(VisualEffect(x: player.x, y: player.y, duration: 3, type: .water))
+        if nearest == nil && wl > 0 {
+            effects.append(VisualEffect(x: wx, y: wl * H, duration: 2, type: .water))
             for i in trees.indices {
                 if abs(trees[i].worldX - wx) < 250 && trees[i].isGrowing {
                     trees[i].growRate *= 1.12
@@ -270,17 +280,21 @@ final class GameEngine: ObservableObject {
         // Dead tree interaction
         if let idx = nearest, trees[idx].isDead {
             let tr = trees[idx]
+            let ready = isReady(tr)
             effects.append(VisualEffect(
-                x: player.x,
-                y: tr.baseY - tr.dna.height * tr.maturity * 0.4,
-                duration: 2.5, type: .ash
+                x: tr.worldX,
+                y: tr.baseY - tr.dna.height * tr.maturity,
+                duration: 1.6, type: ready ? .touch : .ash
             ))
-            ashCollected += 1
-            let nl = terrain.lifeAt(worldX: tr.worldX)
-            if nl > 0.3 {
-                terrain.addLife(at: tr.worldX, amount: 0.06, radius: 180)
-                trees[idx].maturity -= 0.05
-                if trees[idx].maturity <= 0.05 { seeds += 2 }
+            guard ready else { ashCollected += 1; return }
+            // Four touches wake it, branch by branch. Then it's a living tree like any other.
+            terrain.addLife(at: tr.worldX, amount: 0.1, radius: 200)
+            trees[idx].woken = (tr.woken ?? 0) + 0.25
+            if trees[idx].woken! >= 1 {
+                trees[idx].isDead = false
+                trees[idx].isGrowing = true
+                trees[idx].growRate = 0.02
+                seeds += 2
             }
             return
         }
@@ -289,14 +303,15 @@ final class GameEngine: ObservableObject {
         if let idx = nearest {
             let tr = trees[idx]
             effects.append(VisualEffect(
-                x: player.x,
-                y: tr.baseY - tr.dna.height * tr.maturity * 0.4,
-                duration: 2, type: .touch
+                x: tr.worldX,
+                y: tr.baseY - tr.dna.height * tr.maturity,
+                duration: 1.6, type: .touch
             ))
             trees[idx].touchCount += 1
             terrain.addLife(at: tr.worldX, amount: 0.03, radius: 150)
 
-            if tr.maturity > 0.8 && !tr.hasFruit {
+            if tr.maturity > 0.8 && !tr.hasFruit && time >= (tr.restedAt ?? 0) {
+                trees[idx].restedAt = time + GameConstants.fruitRest
                 trees[idx].hasFruit = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
                     guard let self else { return }
@@ -313,25 +328,19 @@ final class GameEngine: ObservableObject {
         }
 
         // Ground interaction
-        effects.append(VisualEffect(x: player.x, y: player.y, duration: 2, type: .ground))
+        effects.append(VisualEffect(x: wx, y: player.y, duration: 1, type: .ground))
         terrain.addLife(at: wx, amount: 0.02, radius: 120)
     }
 
     // MARK: - Mycelium network reveal
     private func revealMycelium(wx: Double) {
-        let nearby = trees.filter { abs($0.worldX - wx) < 500 && !$0.isDead && $0.maturity > 0.3 }
-        for i in 0..<nearby.count {
-            for j in (i + 1)..<nearby.count {
-                guard abs(nearby[i].worldX - nearby[j].worldX) < 350 else { continue }
-                let exists = mycelium.contains {
-                    $0.aX == nearby[i].worldX && $0.bX == nearby[j].worldX
-                }
-                if !exists {
-                    mycelium.append(MyceliumLink(
-                        aX: nearby[i].worldX, aY: nearby[i].baseY,
-                        bX: nearby[j].worldX, bY: nearby[j].baseY
-                    ))
-                }
+        let nearby = trees
+            .filter { abs($0.worldX - wx) < 500 && !$0.isDead && $0.maturity > 0.3 }
+            .sorted { $0.worldX < $1.worldX }
+        // Each tree holds on to the next one along, never over the top of it.
+        for (a, b) in zip(nearby, nearby.dropFirst()) where b.worldX - a.worldX < 350 {
+            if !mycelium.contains(where: { $0.aX == a.worldX && $0.bX == b.worldX }) {
+                mycelium.append(MyceliumLink(aX: a.worldX, aY: a.baseY, bX: b.worldX, bY: b.baseY))
             }
         }
     }
@@ -359,6 +368,25 @@ final class GameEngine: ObservableObject {
             }
             wx += step
         }
+    }
+
+    /// One stride, for anyone playing with VoiceOver.
+    func stride(right: Bool) {
+        player.moveRight = right
+        player.moveLeft = !right
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [player] in
+            player.moveRight = false
+            player.moveLeft = false
+        }
+    }
+
+    /// What's within reach, in words.
+    var surroundings: String {
+        let wx = player.x + camX
+        let near = trees.filter { abs($0.worldX - wx) < GameConstants.reach }.min { (isReady($0) ? 0 : 1, abs($0.worldX - wx)) < (isReady($1) ? 0 : 1, abs($1.worldX - wx)) }
+        guard let near else { return terrain.waterAt(worldX: wx) > 0 ? "Standing in water." : "Open ground." }
+        if near.isDead { return isReady(near) ? "A dead tree with two glowing seeds." : "A dead tree." }
+        return near.maturity > 0.8 ? "A tree in full leaf." : "A young tree, growing."
     }
 
     func save() {

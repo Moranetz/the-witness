@@ -13,7 +13,10 @@ enum GameConstants {
     static let moveAccel: Double = 0.55
     static let friction: Double = 0.88
     static let initialSeeds: Int = 3
-    static let initialDayTime: Double = 42
+    static let initialDayTime: Double = 48
+    static let reach: Double = 75          // how near a tree has to be to answer a touch
+    static let fruitRest: Double = 30      // seconds before a tree fruits again
+    static let wakingLife: Double = 0.3    // ground this alive lets a dead tree wake
 }
 
 // MARK: - Tree DNA (branching parameters)
@@ -39,6 +42,13 @@ struct Tree: Identifiable, Codable {
     var growRate: Double       // rt
     var hasFruit: Bool
     var touchCount: Int
+    /// How much of a dead tree you've woken, 0 to 1. Missing in saves from before it was added.
+    var woken: Double?
+    /// What's drawn. It follows `woken` so blossom spreads instead of jumping.
+    var bloom: Double?
+    /// World time at which it can fruit again.
+    var restedAt: Double?
+    var bloomShown: Double { bloom ?? (isDead ? 0 : 1) }
 }
 
 // MARK: - Visual Effect
@@ -96,17 +106,9 @@ struct Particle: Identifiable, Codable {
     }
 }
 
-// MARK: - Sky Color Result
-struct SkyColors {
-    var topR: Double, topG: Double, topB: Double
-    var botR: Double, botG: Double, botB: Double
-    var ambient: Double
-}
-
 // MARK: - Touch Input State
 struct TouchInput {
     var isHolding: Bool = false
     var holdTime: Double = 0
     var position: CGPoint = .zero
-    var justReleased: Bool = false
 }

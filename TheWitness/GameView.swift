@@ -1,11 +1,15 @@
 import SwiftUI
 
 /// Main game coordinator view with touch controls.
-/// Drag left/right to move, tap to jump, long press to plant seed, tap objects to interact.
+/// Drag to walk, swipe up to jump, hold to plant, tap to touch what's beside you.
 struct GameView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var engine = GameEngine()
     @StateObject private var audio = AudioEngine()
+
+    /// How many of the three controls this player has used. Each hint goes once it's done.
+    @AppStorage("thewitness.taught") private var taught = 0
+    private let hints = ["Drag to walk", "Hold to plant a seed", "Tap to touch a tree"]
 
     // Gesture tracking
     @State private var dragStart: CGPoint? = nil
@@ -29,6 +33,17 @@ struct GameView: View {
                             handleTouchEnded(value)
                         }
                 )
+                .accessibilityElement()
+                .accessibilityLabel("The land")
+                .accessibilityValue("\(engine.surroundings) \(engine.seeds) seeds.")
+                .accessibilityAction { act(hold: false) }
+                .accessibilityAction(named: "Plant a seed") { act(hold: true) }
+                .accessibilityAction(named: "Walk right") { engine.stride(right: true) }
+                .accessibilityAction(named: "Walk left") { engine.stride(right: false) }
+
+            Plate(engine: engine, hint: taught < hints.count ? hints[taught] : nil)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .allowsHitTesting(false)
         }
         .onAppear {
             audio.startAmbience()
@@ -44,6 +59,20 @@ struct GameView: View {
         }
         .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
             engine.save()
+        }
+    }
+
+    /// A hold plants if there's a seed and soil for it. Anything else is a touch.
+    private func act(hold: Bool) {
+        let H = UIScreen.main.bounds.height
+        if hold && engine.canPlant {
+            engine.plant(screenH: H)
+            audio.playPlant()
+            if taught == 1 { taught = 2 }
+        } else {
+            engine.interact(screenH: H)
+            audio.playInteract()
+            if taught == 2 { taught = 3 }
         }
     }
 
@@ -77,6 +106,8 @@ struct GameView: View {
             engine.player.moveRight = false
         }
 
+        if taught == 0 && abs(deltaX) > threshold { taught = 1 }
+
         // Vertical swipe up = jump
         let deltaY = value.location.y - value.startLocation.y
         if deltaY < -40 && engine.player.isGrounded {
@@ -100,21 +131,13 @@ struct GameView: View {
         if totalDrag < 20 {
             // Anything shorter than a planting hold is a tap. There used to be a gap from 0.25 to
             // 0.5 seconds where a slow tap did nothing. With no seeds left, a hold is a tap too.
-            if elapsed > 0.5 && engine.seeds > 0 {
-                // Long press -> plant
-                engine.plant(screenH: UIScreen.main.bounds.height)
-                audio.playPlant()
-            } else {
-                engine.interact(screenH: UIScreen.main.bounds.height)
-                audio.playInteract()
-            }
+            act(hold: elapsed > 0.5)
         } else if value.location.y - value.startLocation.y < -40 {
             // Swipe up was jump — already handled in onChanged
         }
 
         engine.touchInput.isHolding = false
         engine.touchInput.holdTime = 0
-        engine.touchInput.justReleased = false  // handled inline above
         dragStart = nil
         dragCurrent = nil
         touchStartTime = nil

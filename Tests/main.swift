@@ -1,6 +1,7 @@
 // Headless engine checks. Compiles the engine sources for macOS and runs frames
 // with no UI: scripts/test.sh. Exits non-zero on the first failure.
 import Foundation
+import CoreGraphics
 
 var failures = 0
 func check(_ ok: Bool, _ msg: String) {
@@ -58,8 +59,12 @@ let e3 = GameEngine()
 let here = e3.player.x + e3.camX
 e3.trees = [tree(at: here, dead: true, maturity: 0.6)]
 e3.interact(screenH: H)
-check(e3.trees[0].maturity == 0.6 && e3.seeds == GameConstants.initialSeeds, "dead tree on barren ground gives only ash")
+check(e3.trees[0].isDead && e3.ashCollected == 1 && e3.seeds == GameConstants.initialSeeds, "dead tree on barren ground gives only ash")
 for _ in 0..<4 { e3.terrain.addLife(at: here, amount: 0.9, radius: 400) }
+for _ in 0..<3 { e3.interact(screenH: H) }
+check(e3.trees[0].isDead && e3.seeds == GameConstants.initialSeeds, "three touches aren't enough to wake it")
+e3.interact(screenH: H)
+check(!e3.trees[0].isDead, "the fourth touch brings it back to life")
 for _ in 0..<40 { e3.interact(screenH: H) }
 check(e3.seeds == GameConstants.initialSeeds + 2, "dead tree on living ground gives 2 seeds once: \(e3.seeds - GameConstants.initialSeeds)")
 
@@ -70,11 +75,21 @@ e4.trees = [tree(at: at4 + 30, dead: true, maturity: 0.8), tree(at: at4 + 2, dea
 e4.interact(screenH: H)
 check(e4.trees[1].touchCount == 1 && e4.ashCollected == 0, "the nearer tree is the one touched")
 
+for _ in 0..<4 { e4.terrain.addLife(at: at4, amount: 0.9, radius: 400) }
+e4.interact(screenH: H)
+check(e4.trees[0].woken == 0.25 && e4.trees[1].touchCount == 1, "a dead tree ready to wake answers before a nearer living one")
+
 // 8. Leaving before the fruit drops doesn't lose the seeds or the tree.
 let e5 = GameEngine()
 e5.trees = [tree(at: e5.player.x + e5.camX, dead: false, maturity: 1)]
 e5.interact(screenH: H)
 check(e5.trees[0].hasFruit, "a full-grown tree fruits when touched")
+e5.trees[0].hasFruit = false
+e5.interact(screenH: H)
+check(!e5.trees[0].hasFruit, "it doesn't fruit again straight away")
+for _ in 0..<(31 * 60) { e5.update(screenW: W, screenH: H) }
+e5.interact(screenH: H)
+check(e5.trees[0].hasFruit, "half a minute later it does")
 e5.save()
 let e6 = GameEngine()
 check(e6.seeds == GameConstants.initialSeeds + 2 && !e6.trees[0].hasFruit, "seeds and tree survive leaving early: \(e6.seeds) seeds")
@@ -116,6 +131,48 @@ if let wet {
     e9.interact(screenH: H)
     check(e9.effects.count == 1, "open water still ripples")
 } else { check(false, "found water to test beside") }
+
+// 12. Pools lie in the hollows, below the land around them, and a seed can't be planted in one.
+let water = stride(from: 0.0, to: GameConstants.worldWidth, by: 10).filter { terrain.waterAt(worldX: $0) > 0 }
+check(!water.isEmpty && water.count < 200, "part of the world is under water: \(water.count) of 500 spots")
+check(water.allSatisfy { terrain.terrainHeight(worldX: $0) > terrain.waterAt(worldX: $0) }, "every pool has ground beneath it")
+let e10 = GameEngine()
+let middle = water.first { terrain.waterAt(worldX: $0 + 26) > 0 }!
+e10.camX = middle - e10.player.x
+check(!e10.canPlant, "no planting in a pool")
+e10.camX = 0
+check(e10.canPlant, "dry ground takes a seed")
+
+// 13. The opening can be worked out: one seed beside the first dead tree makes it ready.
+let e11 = GameEngine()
+check(e11.trees.contains { abs($0.worldX - 640) < 1 && $0.isDead } && !e11.trees.contains { e11.isReady($0) }, "a dead tree stands near the start, not ready yet")
+while e11.player.x + e11.camX < 600 { e11.player.moveRight = true; e11.update(screenW: W, screenH: H) }
+e11.player.moveRight = false
+e11.plant(screenH: H)
+var waited = 0.0
+while !e11.isReady(e11.trees[0]), waited < 120 { e11.update(screenW: W, screenH: H); waited += GameConstants.dt }
+check(waited < 45, "it's ready \(Int(waited)) s after planting next to it")
+while e11.trees.contains(where: \.isGrowing), waited < 200 { e11.update(screenW: W, screenH: H); waited += GameConstants.dt }
+check(e11.trees.last!.maturity == 1, "a planted tree grows all the way")
+check(e11.trees.dropLast().allSatisfy { abs($0.worldX - e11.trees.last!.worldX) >= 28 }, "a seed isn't planted on top of another trunk")
+
+// 14. The picture moves, and a woken tree changes it.
+func picture(_ e: GameEngine) -> Data {
+    let c = CGContext(data: nil, width: 400, height: 200, bitsPerComponent: 8, bytesPerRow: 1600, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    c.translateBy(x: 0, y: 200)
+    c.scaleBy(x: 0.47, y: -0.5)
+    WorldRenderer.draw(e, still: false, in: c, W: 852, H: 393)
+    return Data(bytes: c.data!, count: 320000)
+}
+let e12 = GameEngine()
+e12.update(screenW: 852, screenH: 393)
+let before = picture(e12)
+check(before == picture(e12), "the same moment draws the same picture")
+e12.trees[0].bloom = 1
+check(before != picture(e12), "blossom shows")
+let still = picture(e12)
+for _ in 0..<30 { e12.update(screenW: 852, screenH: 393) }
+check(still != picture(e12), "half a second later the world has moved")
 
 print(failures == 0 ? "\nALL PASS" : "\n\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

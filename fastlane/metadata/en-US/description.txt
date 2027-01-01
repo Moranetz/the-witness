@@ -6,7 +6,7 @@ PLANT AND TEND
 Trees grow while you walk. Seeds planted near water grow faster. Touch a grown tree and it gives you more seeds.
 
 DEAD TREES
-On barren ground a dead tree gives you only ash. Once life has returned nearby, touching it feeds the soil.
+On barren ground a dead tree gives you only ash. Once life has returned nearby, touch it and it wakes, branch by branch.
 
 BIRDS AND THREADS
 Birds arrive where three trees have grown close together. Touch a living tree twice and you'll see the threads that join it to its neighbours.

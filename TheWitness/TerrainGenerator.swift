@@ -2,6 +2,8 @@ import Foundation
 
 /// Terrain generation — direct port of tH, bH, wAt, zone life functions
 final class TerrainGenerator {
+    private static let waterLine = 0.688
+
     let noise: PerlinNoise
     var zoneLevels: [Double]  // life level per zone, 0..1
 
@@ -18,7 +20,8 @@ final class TerrainGenerator {
             + sin(wx * 0.003) * 0.03
         let valley = pow(max(0, 1 - abs((sin(wx * 5e-4 + 1) * 0.5 + 0.5) - 0.5) * 4), 2) * 0.05
         h -= valley
-        return 0.63 + h
+        // Hollows below the water line are dug deeper, so a pool comes up past your knees.
+        return 0.63 + h + max(0, 0.63 + h - Self.waterLine) * 2
     }
 
     // MARK: - Background Hill Heights (3 layers)
@@ -31,11 +34,11 @@ final class TerrainGenerator {
     }
 
     // MARK: - Water Level
-    /// Returns water surface height (fraction), or -1 if no water
+    /// Returns water surface height (fraction), or -1 if no water. Height counts down from
+    /// the top of the screen, so a hollow is where it's larger than the water's.
     func waterAt(worldX wx: Double) -> Double {
-        let threshold = 0.695
         let h = terrainHeight(worldX: wx)
-        return h < threshold ? threshold : -1
+        return h > Self.waterLine ? Self.waterLine : -1
     }
 
     // MARK: - Zone Life
